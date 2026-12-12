@@ -26,8 +26,18 @@
     const cards = Array.from(grid.querySelectorAll('.ll-ec-card'));
     if (cards.length === 0) return;
 
-    // Determine city keys for each card
+    // Determine city/region keys for each card
     cards.forEach((card) => {
+      const explicitRegions = card.getAttribute('data-ntw-regions');
+      if (explicitRegions) {
+        const regions = explicitRegions
+          .split(/[\s,]+/)
+          .map(r => r.trim().toLowerCase())
+          .filter(Boolean);
+        card.setAttribute('data-ntw-city', regions.join(' '));
+        return;
+      }
+
       const cityElem = card.querySelector('.ll-ec-card-city') || card.querySelector('.ll-ec-city-badge');
       const cityName = cityElem ? cityElem.textContent.trim().toLowerCase() : '';
       let cityKey = 'other';
@@ -35,19 +45,26 @@
       else if (cityName.includes('karnataka') || cityName.includes('bengaluru') || cityName.includes('bangalore')) cityKey = 'karnataka';
       else if (cityName.includes('rajasthan') || cityName.includes('jaipur')) cityKey = 'rajasthan';
       else if (cityName.includes('gujarat') || cityName.includes('surat')) cityKey = 'gujarat';
-      else if (cityName.includes('punjab')) cityKey = 'punjab';
+      else if (cityName.includes('punjab') || cityName.includes('ludhiana')) cityKey = 'punjab';
+      else if (cityName.includes('chandigarh')) cityKey = 'chandigarh';
 
       card.setAttribute('data-ntw-city', cityKey);
     });
 
+    const cardMatchesRegion = (card, region) => {
+      const attr = card.getAttribute('data-ntw-city') || '';
+      return attr.split(/\s+/).includes(region);
+    };
+
     // Counts
     const counts = {
       all: cards.length,
-      delhi: cards.filter(c => c.getAttribute('data-ntw-city') === 'delhi').length,
-      karnataka: cards.filter(c => c.getAttribute('data-ntw-city') === 'karnataka').length,
-      rajasthan: cards.filter(c => c.getAttribute('data-ntw-city') === 'rajasthan').length,
-      gujarat: cards.filter(c => c.getAttribute('data-ntw-city') === 'gujarat').length,
-      punjab: cards.filter(c => c.getAttribute('data-ntw-city') === 'punjab').length
+      delhi: cards.filter(c => cardMatchesRegion(c, 'delhi')).length,
+      karnataka: cards.filter(c => cardMatchesRegion(c, 'karnataka')).length,
+      rajasthan: cards.filter(c => cardMatchesRegion(c, 'rajasthan')).length,
+      gujarat: cards.filter(c => cardMatchesRegion(c, 'gujarat')).length,
+      punjab: cards.filter(c => cardMatchesRegion(c, 'punjab')).length,
+      chandigarh: cards.filter(c => cardMatchesRegion(c, 'chandigarh')).length
     };
 
     // Filter Chips Config
@@ -59,6 +76,9 @@
       { id: 'gujarat', label: 'Gujarat', count: counts.gujarat },
       { id: 'punjab', label: 'Punjab', count: counts.punjab }
     ];
+    if (counts.chandigarh > 0) {
+      filters.push({ id: 'chandigarh', label: 'Chandigarh', count: counts.chandigarh });
+    }
 
     // Build Filter Bar HTML
     const filterBar = document.createElement('div');
@@ -127,8 +147,9 @@
     let visibleCount = 0;
 
     cards.forEach(card => {
-      const cityKey = card.getAttribute('data-ntw-city');
-      const matches = (filterId === 'all' || cityKey === filterId);
+      const cityAttr = card.getAttribute('data-ntw-city') || '';
+      const regions = cityAttr.split(/\s+/).filter(Boolean);
+      const matches = (filterId === 'all' || regions.includes(filterId));
 
       if (matches) {
         visibleCount++;
